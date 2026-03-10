@@ -42,6 +42,11 @@ class Context:
 context = Context()
 
 
+def is_vectorization_remark(remark: Remark) -> bool:
+    return "vectorize" in remark.Pass.lower() or "vectorization" in remark.Pass.lower() or \
+           "vectorize" in remark.Name.lower() or "vectorization" in remark.Name.lower()
+
+
 def render_file_source(source_dir: str, output_dir: str, filename: str,
                        line_remarks: DictLine2Remarks):
     html_filename = os.path.join(output_dir, html_file_name(filename))
@@ -141,8 +146,17 @@ def render_file_source(source_dir: str, output_dir: str, filename: str,
     with open(html_filename, "w", encoding='utf-8') as f:
         if not os.path.exists(filename):
             f.write(f'''
-    <html>
-    <h1>Unable to locate file {filename}</h1>
+<html>
+<head>
+<link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+<title>File Not Found</title>
+</head>
+<body class="container mt-5">
+    <div class="alert alert-danger">
+        <h1>Unable to locate file {filename}</h1>
+        <p><a class='btn btn-secondary mt-3' href='index.html'>Back to Index</a></p>
+    </div>
+</body>
 </html>''')
             return
 
@@ -159,16 +173,21 @@ def render_file_source(source_dir: str, output_dir: str, filename: str,
 <head>
 <title>{os.path.basename(filename)}</title>
 <link rel="icon" type="image/png" href="assets/favicon.ico"/>
+<link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
 <link rel='stylesheet' type='text/css' href='assets/style.css'>
 <link rel='stylesheet' type='text/css' href='assets/jquery.dataTables.min.css'>
 <script src="assets/jquery-3.5.1.js"></script>
 <script src="assets/jquery.dataTables.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/popper.js@1.16.1/dist/umd/popper.min.js"></script>
+<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
 </head>
 <body>
+<div class="container-fluid mt-4">
 <h1 class="filename-title">{os.path.abspath(filename)}</h1>
-<p><a class='back' href='index.html'>Back</a></p>
-<table id="opt_table_code" class="" width="100%"></table>
-<p><a class='back' href='index.html'>Back</a></p>
+<p><a class='btn btn-secondary mb-3' href='index.html'>Back to Index</a></p>
+<table id="opt_table_code" class="table table-striped table-bordered table-hover" width="100%"></table>
+<p><a class='btn btn-secondary mt-3' href='index.html'>Back to Index</a></p>
+</div>
 
 <script type="text/javascript">
 var dataSet = {json.dumps(entries)};
@@ -232,7 +251,8 @@ $(document).ready(function() {{
 ''')
 
 
-def render_index(output_dir: str, all_remarks: list[Remark]) -> str:
+def render_remarks_page(output_dir: str, all_remarks: list[Remark], filename: str, title: str,
+                        vectorization_links: list[tuple[str, str]] = None) -> str:
     def render_entry(remark: Remark):
         return dict(description=remark.Name,
                     loc=f"<a href={remark.Link}>{remark.debug_loc_string}</a>",
@@ -244,29 +264,90 @@ def render_index(output_dir: str, all_remarks: list[Remark]) -> str:
     entries = [render_entry(remark) for remark in all_remarks]
 
     entries_summary = collections.Counter(e['description'] for e in entries)
-    entries_summary_li = '\n'.join(f"<li>{key}: {value}" for key, value in entries_summary.items())
+    # Using Bootstrap card for summary
+    entries_summary_list_group = '\n'.join(
+        f"<li class='list-group-item d-flex justify-content-between align-items-center'>{key}<span class='badge badge-primary badge-pill'>{value}</span></li>"
+        for key, value in entries_summary.items()
+    )
 
-    index_path = os.path.join(output_dir, 'index.html')
+    unique_files = sorted(set(r.File for r in all_remarks))
+    files_list_group = '\n'.join(
+        f"<li class='list-group-item'><a href='{html_file_name(f)}'>{f}</a></li>"
+        for f in unique_files
+    )
+
+    vectorization_section = ""
+    if vectorization_links:
+        links_html = '\n'.join(f"<a href='{link}' class='btn btn-outline-info m-1'>{text}</a>" for link, text in vectorization_links)
+        vectorization_section = f'''
+<div class="card mb-4 mt-4">
+    <div class="card-header bg-info text-white">
+        <h4 class="mb-0">Vectorization Reports</h4>
+    </div>
+    <div class="card-body">
+        {links_html}
+    </div>
+</div>
+'''
+
+    back_to_index = ""
+    if filename != 'index.html':
+        back_to_index = "<p><a class='btn btn-secondary mb-3' href='index.html'>Back to Index</a></p>"
+
+    index_path = os.path.join(output_dir, filename)
     with open(index_path, 'w', encoding='utf-8') as f:
         f.write(f'''
 <html>
 <meta charset="utf-8" />
 <head>
 <link rel="icon" type="image/png" href="assets/favicon.ico"/>
+<link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
 <link rel='stylesheet' type='text/css' href='assets/style.css'>
 <link rel='stylesheet' type='text/css' href='assets/jquery.dataTables.min.css'>
 <script src="assets/jquery-3.5.1.js"></script>
 <script src="assets/jquery.dataTables.min.js"></script>
 <script src="assets/colResizable-1.6.min.js"></script>
-<title>OptView2 Index</title>
+<script src="https://cdn.jsdelivr.net/npm/popper.js@1.16.1/dist/umd/popper.min.js"></script>
+<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
+<title>{title}</title>
 </head>
 <body>
-<h3>{len(entries_summary)} issue types:</h3>
-<ul id='entries_summary'>
-{entries_summary_li}
-</ul>
-<div class="centered">
-<table id="opt_table" class="" width="100%"></table>
+<div class="container-fluid mt-4">
+<h1>{title}</h1>
+{back_to_index}
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white">
+                <h4 class="mb-0">{len(entries_summary)} issue types:</h4>
+            </div>
+            <div class="card-body p-0" style="max-height: 400px; overflow-y: auto;">
+                <ul class="list-group list-group-flush" id='entries_summary'>
+                {entries_summary_list_group}
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card mb-4">
+            <div class="card-header bg-success text-white">
+                <h4 class="mb-0">{len(unique_files)} Files:</h4>
+            </div>
+            <div class="card-body p-0" style="max-height: 400px; overflow-y: auto;">
+                <ul class="list-group list-group-flush" id='files_list'>
+                {files_list_group}
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+{vectorization_section}
+
+<div class="centered mt-4">
+<table id="opt_table" class="table table-striped table-bordered table-hover" width="100%"></table>
+</div>
 </div>
 <script type="text/javascript">
 var dataSet = {json.dumps(entries)};
@@ -359,7 +440,26 @@ def generate_report(all_remarks: dict[RemarkKey, Remark],
                                 key=lambda r:
                                     (r.File, r.Line, r.Column, r.pass_with_diff_prefix, r.yaml_tag, r.Function))
 
-    index_path = render_index(output_dir, sorted_remarks)
+    # Identify vectorization remarks
+    vectorization_remarks = [r for r in sorted_remarks if is_vectorization_remark(r)]
+
+    vectorization_links = []
+    if vectorization_remarks:
+        # Group by Name
+        remarks_by_name = collections.defaultdict(list)
+        for r in vectorization_remarks:
+            remarks_by_name[r.Name].append(r)
+
+        for name, remarks in remarks_by_name.items():
+            filename = f"{name}.html"
+            render_remarks_page(output_dir, remarks, filename, f"Vectorization: {name}")
+            vectorization_links.append((filename, name))
+
+        if len(remarks_by_name) > 1:
+            render_remarks_page(output_dir, vectorization_remarks, "vectorization.html", "All Vectorization Remarks")
+            vectorization_links.insert(0, ("vectorization.html", "All Vectorization"))
+
+    index_path = render_remarks_page(output_dir, sorted_remarks, "index.html", "OptView2 Index", vectorization_links)
 
     logging.info("Copying assets")
     assets_path = pathlib.Path(output_dir) / "assets"
