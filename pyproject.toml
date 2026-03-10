@@ -1,0 +1,17 @@
+[project]
+name = "optview2"
+version = "0.1.0"
+description = "User-oriented fork of LLVM's opt-viewer"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pygments>=2.19.2",
+    "pyyaml>=6.0.3",
+    "tqdm>=4.67.3",
+]
+
+[dependency-groups]
+dev = [
+    "types-pygments>=2.19.0.20251121",
+    "types-pyyaml>=6.0.12.20250915",
+]
