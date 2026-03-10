@@ -1,6 +1,6 @@
 # OptView2 - User-oriented fork of LLVM's opt-viewer
 
-## Video Introduction 
+## Video Introduction
 https://www.youtube.com/watch?v=qmEsx4MbKoc
 
 The slides (with links) are available at https://github.com/CppCon/CppCon2022/blob/main/Presentations/Optimization-Remarks.pdf .
@@ -11,7 +11,7 @@ This is still the best way to start, as the talk includes example script outputs
 
 ### Prerequisites
 - Python 3.8 or later
-- Clang compiler 
+- Clang compiler
 
 The generated source htmls would include c++ syntax highlighting, but beyond that - everything would work for non-C++ LLVM-based compilers that emit optimization-remarks. E.g.: rustc, flang, ldc.
 
@@ -26,15 +26,9 @@ cd optview2
 2. Set up virtual environment (recommended):
 
 ```bash
-./setup_venv.sh
-./activate.sh
-```
-
-**Manual setup:**
-```bash
-python3 -m venv venv
+uv venv -p 3.12
 source venv/bin/activate
-pip install -r requirements.txt
+uv sync
 ```
 
 3. Run the example:
@@ -46,7 +40,7 @@ bash run_optview2.sh
 ## Text Introduction
 
 In the beginning there was the compiler switch [`-Rpass`](https://clang.llvm.org/docs/UsersManual.html#options-to-emit-optimization-reports), and it was good. Sorta. Clang users who wanted visibility into compiler optimization decisions could dump a wall of text and sift through it trying to make up what's important and what's actionable.
-Then, Adam Nemet et. al. added a compiler switch (`clang -fsave-optimization-record`) and the [opt-viewer python script](https://github.com/llvm/llvm-project/tree/main/llvm/tools/opt-viewer), as part of LLVM. He [presented it at the 2016 LLVM Developers’ Meeting](https://www.youtube.com/watch?v=qq0q1hfzidg), and lo it was good. Now users could generate and inspect HTMLs of their C/C++ sources, annotated with "optimization-remarks" in place. 
+Then, Adam Nemet et. al. added a compiler switch (`clang -fsave-optimization-record`) and the [opt-viewer python script](https://github.com/llvm/llvm-project/tree/main/llvm/tools/opt-viewer), as part of LLVM. He [presented it at the 2016 LLVM Developers’ Meeting](https://www.youtube.com/watch?v=qq0q1hfzidg), and lo it was good. Now users could generate and inspect HTMLs of their C/C++ sources, annotated with "optimization-remarks" in place.
 
 Alas, these tools were explicitly designed for use by compiler writers wishing to investigate and improve optimization code, with only a mention of future adaptation for usage by developers wishing to understand and improve their application's optimization.
 
@@ -54,7 +48,7 @@ Hence the birth of OptView2. We aim to make this wonderful optimization data acc
 
 ### Main changes w.r.t. the LLVM origin
 1) Ignore system headers,
-2) Collect only optimization _failures_, 
+2) Collect only optimization _failures_,
 3) Display in index.html only a single entry per type/source loc,
 4) Replace ‘pass’ with ‘optimization name’,
 5) Make the index table sortable & resizable (Thanks [Ilan Ben-Hagai](https://github.com/supox))
@@ -86,7 +80,7 @@ First, build your C/C++ project with Clang + `-fsave-optimization-record`. Note 
 ```
 ./optview2/opt-viewer.py --output-dir <HTMLs destination> --source-dir <source location> <YAMLs location>
 ```
-Note that `<source-dir>` needs to be the original root of the build which included `-fsave-optimization-record`, even if you're interested only in part of the tree. Express this filter through the `<YAML location>` argument. 
+Note that `<source-dir>` needs to be the original root of the build which included `-fsave-optimization-record`, even if you're interested only in part of the tree. Express this filter through the `<YAML location>` argument.
 #### Parallelize to 10 jobs:
 ```
 ./optview2/opt-viewer.py -j10 --output-dir <...> --source-dir <...> <YAML dir>
